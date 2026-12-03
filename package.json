@@ -1,6 +1,6 @@
 {
   "name": "dsh-task-time",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Per-task human engagement time for DeepSeek Harness: typing and reading segments with idle cutoffs, tags and statistics",
   "type": "module",
   "main": "./index.js",

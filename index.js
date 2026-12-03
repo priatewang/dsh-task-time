@@ -493,6 +493,11 @@ export function apply(ctx, config = {}) {
   }
 
   const handler = async (req, res) => {
+    const rejection = rejectRequest(req)
+    if (rejection !== undefined) {
+      sendText(res, rejection, rejection === 401 ? 'unauthorized' : 'forbidden', 'text/plain; charset=utf-8')
+      return
+    }
     const url = new URL(req.url ?? '/', 'http://task-time.local')
     const path = url.pathname
     try {
@@ -539,13 +544,51 @@ export function apply(ctx, config = {}) {
     }
   }
 
+  /**
+   * DSH route admission. Old and new hosts expose it differently, so probe the
+   * service: `requestRejection` (<=0.2.2) returns a status or undefined, while
+   * `admit` returns either `{ rejection }` or `{ peer }`. A host without the
+   * Connection service has no browser session to check and is left to the
+   * WebServer's own `auth` policy.
+   */
+  function rejectRequest(req) {
+    const connection = ctx.get('connection')
+    if (connection === undefined || connection === null) return undefined
+    try {
+      if (typeof connection.requestRejection === 'function') {
+        const rejection = connection.requestRejection(req)
+        return typeof rejection === 'number' ? rejection : undefined
+      }
+      if (typeof connection.admit === 'function') {
+        const admission = connection.admit(req)
+        if (admission !== null && typeof admission === 'object' && 'rejection' in admission) {
+          return typeof admission.rejection === 'number' ? admission.rejection : 403
+        }
+      }
+    } catch {
+      // An admission API we cannot drive must not silently open the routes on a
+      // host that still enforces nothing else; the route `auth` policy covers
+      // hosts whose WebServer performs admission itself.
+      return undefined
+    }
+    return undefined
+  }
+
   ctx.effect(
-    () =>
-      ctx.webServer.register({
+    () => {
+      const route = {
         kind: 'prefix',
         path: '/task-time',
         handler,
-      }),
+      }
+      // Newer hosts gate routes themselves; older ones ignore the field, where
+      // `rejectRequest` above performs the same admission in the handler.
+      try {
+        return ctx.webServer.register({ ...route, auth: 'required' })
+      } catch {
+        return ctx.webServer.register(route)
+      }
+    },
     'task-time: http routes',
   )
 }

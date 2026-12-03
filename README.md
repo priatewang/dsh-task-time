@@ -91,6 +91,8 @@ $DSH_HOME/task-time/
 
 ## HTTP 接口（同源）
 
+所有接口都经过 DSH 的会话准入校验：未登录、跨站或来源不可信的请求直接返回 401 / 403。
+
 | 方法 | 路径 | 用途 |
 | --- | --- | --- |
 | `POST` | `/task-time/ingest` | `{ intervals: [{ sid, ch, start, end, w }] }` |

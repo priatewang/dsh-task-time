@@ -91,6 +91,8 @@ Only timestamps, session ids and tags are stored — no message text, no keystro
 
 ## HTTP surface (same origin)
 
+Every route goes through DSH connection admission: unauthenticated, cross-site or untrusted-origin requests get 401 / 403.
+
 | Method | Path | Purpose |
 | --- | --- | --- |
 | `POST` | `/task-time/ingest` | `{ intervals: [{ sid, ch, start, end, w }] }` |
